@@ -68,6 +68,12 @@ const projets = await Promise.all(
 	.competences :global(li) {
 		margin-bottom: 0.3rem;
 	}
+	/* Lignes secondaires (« Aussi pratiqué », langues) : plus petites et en gris. */
+	.competences :global(ul ~ p) {
+		margin-top: 1rem;
+		color: var(--muted);
+		font-size: 0.9rem;
+	}
 	.projet {
 		padding-bottom: 1.5rem;
 		margin-bottom: 2rem;
