@@ -1,0 +1,14 @@
+---
+// Page /articles/ : tous les articles, du plus récent au plus ancien.
+import PostList from '../../components/PostList.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../site';
+import { getPosts } from '../../utils/posts';
+
+const posts = await getPosts('articles');
+---
+
+<BaseLayout title="Articles" description={`Les articles de ${SITE.name}`}>
+	<h1>Articles</h1>
+	<PostList posts={posts} />
+</BaseLayout>

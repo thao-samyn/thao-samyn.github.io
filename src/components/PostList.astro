@@ -1,0 +1,81 @@
+---
+// Liste de textes (date + titre), utilisée sur l'accueil, /articles/ et /blog/.
+import type { CollectionEntry } from 'astro:content';
+import { formatDate, type TextCollection } from '../utils/posts';
+
+interface Props {
+	posts: CollectionEntry<TextCollection>[];
+	// compact : lignes « titre … date » séparées par un trait, pour une colonne étroite.
+	compact?: boolean;
+}
+
+const { posts, compact = false } = Astro.props;
+---
+
+{posts.length === 0 && <p class:list={['empty', { compact }]}>Rien pour le moment.</p>}
+
+<ul class:list={['posts', { compact }]}>
+	{
+		posts.map((post) => (
+			<li>
+				<time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time>
+				<span class="titre">
+					<a href={`/${post.collection}/${post.id}/`}>{post.data.title}</a>
+					{post.data.draft && <span class="draft">brouillon</span>}
+				</span>
+			</li>
+		))
+	}
+</ul>
+
+<style>
+	.posts {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+	}
+	.posts li {
+		display: flex;
+		gap: 1.25rem;
+		align-items: baseline;
+		margin-bottom: 0.6rem;
+	}
+	.posts time {
+		font-family: var(--mono);
+		font-size: 0.85rem;
+		flex-shrink: 0;
+		width: 7.5rem;
+		color: var(--muted);
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* Compact : titre à gauche, date à droite, une ligne par texte. */
+	.posts.compact li {
+		justify-content: space-between;
+		gap: 1rem;
+		margin: 0;
+		padding: 0.6rem 0;
+		border-top: 1px solid var(--border);
+		line-height: 1.35;
+	}
+	.posts.compact time {
+		order: 2;
+		width: auto;
+		white-space: nowrap;
+		font-size: 0.85rem;
+	}
+	.empty.compact {
+		margin: 0;
+		padding: 0.6rem 0;
+		border-top: 1px solid var(--border);
+		color: var(--muted);
+		font-size: 0.9rem;
+	}
+
+	.draft {
+		margin-left: 0.5rem;
+		color: var(--muted);
+		font-size: 0.8rem;
+		font-style: italic;
+	}
+</style>

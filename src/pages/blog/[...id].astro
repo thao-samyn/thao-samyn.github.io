@@ -1,0 +1,14 @@
+---
+// Génère une page par billet : src/content/blog/mon-billet.md → /blog/mon-billet/
+import Post from '../../components/Post.astro';
+import { getPosts } from '../../utils/posts';
+
+export async function getStaticPaths() {
+	const posts = await getPosts('blog');
+	return posts.map((post) => ({ params: { id: post.id }, props: { post } }));
+}
+
+const { post } = Astro.props;
+---
+
+<Post post={post} />

@@ -1,0 +1,14 @@
+---
+// Génère une page par article : src/content/articles/mon-article.md → /articles/mon-article/
+import Post from '../../components/Post.astro';
+import { getPosts } from '../../utils/posts';
+
+export async function getStaticPaths() {
+	const posts = await getPosts('articles');
+	return posts.map((post) => ({ params: { id: post.id }, props: { post } }));
+}
+
+const { post } = Astro.props;
+---
+
+<Post post={post} />
