@@ -58,17 +58,19 @@ const other = otherLang(lang);
 				<a href={localePath(lang, '/articles/')}>{ui.navArticles}</a>
 				<a href={localePath(lang, '/blog/')}>{ui.navBlog}</a>
 				<a href={localePath(lang, '/portfolio/')}>{ui.navPortfolio}</a>
-				<a class="lang-switch" href={altPath} hreflang={other} lang={other} title={ui.switchTitle}>
-					{ui.switchLabel}
-				</a>
-				<button
-					id="theme-toggle"
-					type="button"
-					data-label-dark={ui.themeDark}
-					data-label-light={ui.themeLight}
-				>
-					{ui.themeDark}
-				</button>
+				<span class="nav-tools">
+					<a class="lang-switch" href={altPath} hreflang={other} lang={other} title={ui.switchTitle}>
+						{ui.switchLabel}
+					</a>
+					<button
+						id="theme-toggle"
+						type="button"
+						data-label-dark={ui.themeDark}
+						data-label-light={ui.themeLight}
+					>
+						{ui.themeDark}
+					</button>
+				</span>
 			</nav>
 		</header>
 
@@ -295,6 +297,31 @@ const other = otherLang(lang);
 		gap: 1.25rem;
 		align-items: baseline;
 		font-size: 0.9rem;
+	}
+	/* Langue + thème : toujours ensemble (ils passent à la ligne d'un bloc). */
+	.nav-tools {
+		display: flex;
+		gap: 1.25rem;
+		align-items: baseline;
+		white-space: nowrap;
+	}
+	/* Mobile : le nom sur sa propre ligne, le menu en dessous sur toute la largeur
+	   (liens à gauche, langue et thème poussés à droite). */
+	@media (max-width: 40rem) {
+		header {
+			flex-direction: column;
+			align-items: stretch;
+			gap: 0.6rem;
+			padding-top: 1.5rem;
+			margin-bottom: 1.5rem;
+		}
+		header nav {
+			flex-wrap: wrap;
+			gap: 0.4rem 1rem;
+		}
+		.nav-tools {
+			margin-left: auto;
+		}
 	}
 	footer {
 		display: flex;
