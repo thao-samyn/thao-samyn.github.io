@@ -4,21 +4,31 @@ import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import 'katex/dist/katex.min.css';
 import Background from '../components/Background.astro';
+import { localePath, otherLang, switchPath, t, type Lang } from '../i18n';
 import { SITE } from '../site';
 
 interface Props {
 	title: string;
 	description?: string;
+	// Langue de la page (français par défaut).
+	lang?: Lang;
+	// Adresse de la même page dans l'autre langue, si elle diffère de /x/ ↔ /en/x/
+	// (ex. un article qui n'est pas traduit renvoie vers la liste des articles).
+	alt?: string;
 	// wide : page plus large sur grand écran (accueil avec colonne latérale).
 	wide?: boolean;
 }
 
 const siteName = SITE.name;
-const { title, description = `Le site de ${siteName}`, wide = false } = Astro.props;
+const { title, lang = 'fr', wide = false } = Astro.props;
+const ui = t(lang);
+const description = Astro.props.description ?? `${ui.siteDescription} ${siteName}`;
 const fullTitle = title === siteName ? title : `${title} — ${siteName}`;
+const altPath = Astro.props.alt ?? switchPath(Astro.url.pathname);
+const other = otherLang(lang);
 ---
 
-<html lang="fr">
+<html lang={lang}>
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width" />
@@ -27,6 +37,9 @@ const fullTitle = title === siteName ? title : `${title} — ${siteName}`;
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<link rel="icon" href="/favicon.ico" />
 		<link rel="sitemap" href="/sitemap-index.xml" />
+		<!-- Indique aux moteurs de recherche la version de la page dans l'autre langue. -->
+		<link rel="alternate" hreflang={lang} href={new URL(Astro.url.pathname, Astro.site)} />
+		<link rel="alternate" hreflang={other} href={new URL(altPath, Astro.site)} />
 		<title>{fullTitle}</title>
 		<!-- Applique le thème choisi avant l'affichage, pour éviter un flash blanc. -->
 		<script is:inline>
@@ -40,12 +53,22 @@ const fullTitle = title === siteName ? title : `${title} — ${siteName}`;
 	<body class:list={[{ wide }]}>
 		<Background />
 		<header>
-			<a class="site-name" href="/">{siteName}</a>
+			<a class="site-name" href={localePath(lang, '/')}>{siteName}</a>
 			<nav>
-				<a href="/articles/">Articles</a>
-				<a href="/blog/">Blog</a>
-				<a href="/portfolio/">Portfolio</a>
-				<button id="theme-toggle" type="button">Mode sombre</button>
+				<a href={localePath(lang, '/articles/')}>{ui.navArticles}</a>
+				<a href={localePath(lang, '/blog/')}>{ui.navBlog}</a>
+				<a href={localePath(lang, '/portfolio/')}>{ui.navPortfolio}</a>
+				<a class="lang-switch" href={altPath} hreflang={other} lang={other} title={ui.switchTitle}>
+					{ui.switchLabel}
+				</a>
+				<button
+					id="theme-toggle"
+					type="button"
+					data-label-dark={ui.themeDark}
+					data-label-light={ui.themeLight}
+				>
+					{ui.themeDark}
+				</button>
 			</nav>
 		</header>
 
@@ -55,7 +78,7 @@ const fullTitle = title === siteName ? title : `${title} — ${siteName}`;
 
 		<footer>
 			<span>© {new Date().getFullYear()} {siteName}</span>
-			<nav aria-label="Mes profils">
+			<nav aria-label={ui.profiles}>
 				{
 					SITE.liens.map((lien) => (
 						<a href={lien.href} rel="me noopener">
@@ -73,7 +96,9 @@ const fullTitle = title === siteName ? title : `${title} — ${siteName}`;
 				root.dataset.theme
 					? root.dataset.theme === 'dark'
 					: matchMedia('(prefers-color-scheme: dark)').matches;
-			const label = () => (button.textContent = isDark() ? 'Mode clair' : 'Mode sombre');
+			// Libellés traduits, fournis par la page (data-label-dark / data-label-light).
+			const label = () =>
+				(button.textContent = isDark() ? button.dataset.labelLight : button.dataset.labelDark);
 			label();
 			button.addEventListener('click', () => {
 				root.dataset.theme = isDark() ? 'light' : 'dark';
@@ -286,6 +311,12 @@ const fullTitle = title === siteName ? title : `${title} — ${siteName}`;
 	footer nav {
 		display: flex;
 		gap: 1.25rem;
+	}
+	/* Sélecteur de langue : en monospace, comme une étiquette. */
+	.lang-switch {
+		font-family: var(--mono);
+		font-size: 0.8rem;
+		letter-spacing: 0.05em;
 	}
 	#theme-toggle {
 		font: inherit;

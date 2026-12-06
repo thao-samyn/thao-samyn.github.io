@@ -5,7 +5,7 @@ J'ai toujours été curieux de tout, quitte à m'éparpiller. J'ai compris assez
 <!-- Tout ce qui est entre <details> et </details> est replié derrière « Lire la suite ».
      Garder les lignes vides autour du texte : sinon le Markdown n'est pas interprété. -->
 <details class="suite">
-<summary>Lire la suite</summary>
+<summary data-less="Réduire">Lire la suite</summary>
 
 L'informatique m'a permis de le faire. J'ai commencé jeune, en lisant énormément de choses sur internet et en achetant une quantité faramineuse de livres. Je touchais à tous les domaines : je suivais des MOOC, je faisais des challenges de sécurité et des problèmes d'algorithmique, et je bidouillais beaucoup.
 

@@ -1,0 +1,24 @@
+---
+// Liste de tous les articles ou de tous les billets, dans une langue.
+import PostList from '../components/PostList.astro';
+import { t, type Lang } from '../i18n';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../site';
+import { getPosts, type TextCollection } from '../utils/posts';
+
+interface Props {
+	collection: TextCollection;
+	lang: Lang;
+}
+
+const { collection, lang } = Astro.props;
+const ui = t(lang);
+const posts = await getPosts(collection, lang);
+const title = collection === 'articles' ? ui.navArticles : ui.navBlog;
+const description = `${collection === 'articles' ? ui.articlesDescription : ui.blogDescription} ${SITE.name}`;
+---
+
+<BaseLayout title={title} description={description} lang={lang}>
+	<h1>{title}</h1>
+	<PostList posts={posts} lang={lang} />
+</BaseLayout>

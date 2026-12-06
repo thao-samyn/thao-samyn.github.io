@@ -1,6 +1,7 @@
 ---
 // Page d'un texte (article ou billet de blog) : titre, date, contenu, lien de retour.
-import { render, type CollectionEntry } from 'astro:content';
+import { getEntry, render, type CollectionEntry } from 'astro:content';
+import { entryLang, entrySlug, localePath, otherLang, t } from '../i18n';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { formatDate, type TextCollection } from '../utils/posts';
 
@@ -10,16 +11,25 @@ interface Props {
 
 const { post } = Astro.props;
 const { Content } = await render(post);
-// Retour vers la liste d'où vient le texte : /articles/ ou /blog/.
-const back = post.collection === 'articles' ? { href: '/articles/', label: 'Tous les articles' } : { href: '/blog/', label: 'Tout le blog' };
+const lang = entryLang(post.id);
+const ui = t(lang);
+const slug = entrySlug(post.id);
+const list = localePath(lang, `/${post.collection}/`);
+// Retour vers la liste d'où vient le texte : /articles/ ou /blog/ (dans la même langue).
+const back = { href: list, label: post.collection === 'articles' ? ui.backArticles : ui.backBlog };
+// Autre langue : la traduction si elle existe, sinon la liste des textes dans l'autre langue.
+const other = otherLang(lang);
+const translation = await getEntry(post.collection, other === 'en' ? `en/${slug}` : slug);
+const published = translation && (import.meta.env.DEV || !translation.data.draft);
+const alt = localePath(other, published ? `/${post.collection}/${slug}/` : `/${post.collection}/`);
 ---
 
-<BaseLayout title={post.data.title} description={post.data.description}>
+<BaseLayout title={post.data.title} description={post.data.description} lang={lang} alt={alt}>
 	<article>
 		<h1>{post.data.title}</h1>
 		<p class="meta">
-			<time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time>
-			{post.data.draft && <span> · brouillon</span>}
+			<time datetime={post.data.date.toISOString()}>{formatDate(post.data.date, lang)}</time>
+			{post.data.draft && <span> · {ui.draft}</span>}
 		</p>
 		<Content />
 	</article>

@@ -1,27 +1,34 @@
 ---
 // Liste de textes (date + titre), utilisée sur l'accueil, /articles/ et /blog/.
 import type { CollectionEntry } from 'astro:content';
-import { formatDate, type TextCollection } from '../utils/posts';
+import { entryLang, t, type Lang } from '../i18n';
+import { formatDate, postHref, type TextCollection } from '../utils/posts';
 
 interface Props {
 	posts: CollectionEntry<TextCollection>[];
+	// Langue de la page qui affiche la liste.
+	lang?: Lang;
 	// compact : lignes « titre … date » séparées par un trait, pour une colonne étroite.
 	compact?: boolean;
 }
 
-const { posts, compact = false } = Astro.props;
+const { posts, lang = 'fr', compact = false } = Astro.props;
+const ui = t(lang);
 ---
 
-{posts.length === 0 && <p class:list={['empty', { compact }]}>Rien pour le moment.</p>}
+{posts.length === 0 && <p class:list={['empty', { compact }]}>{ui.nothingYet}</p>}
 
 <ul class:list={['posts', { compact }]}>
 	{
 		posts.map((post) => (
 			<li>
-				<time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time>
+				<time datetime={post.data.date.toISOString()}>{formatDate(post.data.date, lang)}</time>
 				<span class="titre">
-					<a href={`/${post.collection}/${post.id}/`}>{post.data.title}</a>
-					{post.data.draft && <span class="draft">brouillon</span>}
+					<a href={postHref(post)} hreflang={entryLang(post.id)}>
+						{post.data.title}
+					</a>
+					{entryLang(post.id) !== lang && <span class="note">{ui.inOtherLang}</span>}
+					{post.data.draft && <span class="note">{ui.draft}</span>}
 				</span>
 			</li>
 		))
@@ -72,7 +79,7 @@ const { posts, compact = false } = Astro.props;
 		font-size: 0.9rem;
 	}
 
-	.draft {
+	.note {
 		margin-left: 0.5rem;
 		color: var(--muted);
 		font-size: 0.8rem;

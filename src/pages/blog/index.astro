@@ -1,14 +1,5 @@
 ---
-// Page /blog/ : tous les billets de blog, du plus récent au plus ancien.
-import PostList from '../../components/PostList.astro';
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import { SITE } from '../../site';
-import { getPosts } from '../../utils/posts';
-
-const posts = await getPosts('blog');
+import TextList from '../../views/TextList.astro';
 ---
 
-<BaseLayout title="Blog" description={`Le blog de ${SITE.name}`}>
-	<h1>Blog</h1>
-	<PostList posts={posts} />
-</BaseLayout>
+<TextList collection="blog" lang="fr" />

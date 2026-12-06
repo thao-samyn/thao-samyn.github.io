@@ -1,0 +1,100 @@
+---
+// Portfolio, en français (/portfolio/) ou en anglais (/en/portfolio/) : compétences, puis
+// les projets de src/content/projets/ (version anglaise dans src/content/projets/en/).
+import { render } from 'astro:content';
+import { entrySlug, t, type Lang } from '../i18n';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../site';
+import { getProjets } from '../utils/posts';
+// Compétences, écrites en Markdown : competences.md (fr) et competences.en.md (en).
+import { Content as CompetencesFr } from '../content/competences.md';
+import { Content as CompetencesEn } from '../content/competences.en.md';
+
+interface Props {
+	lang: Lang;
+}
+
+const { lang } = Astro.props;
+const ui = t(lang);
+const Competences = lang === 'fr' ? CompetencesFr : CompetencesEn;
+const projets = await Promise.all(
+	(await getProjets(lang)).map(async (projet) => ({ projet, ...(await render(projet)) })),
+);
+---
+
+<BaseLayout title="Portfolio" description={`${ui.portfolioDescription} ${SITE.name}`} lang={lang}>
+	<h1>Portfolio</h1>
+
+	<section class="competences">
+		<h2>{ui.skills}</h2>
+		<Competences />
+	</section>
+
+	<h2>{ui.projects}</h2>
+
+	{projets.length === 0 && <p>{ui.noProjects}</p>}
+
+	{
+		projets.map(({ projet, Content }) => (
+			<section class="projet" id={entrySlug(projet.id)}>
+				<h3>
+					{projet.data.title}
+					{projet.data.draft && <span class="draft">({ui.draft})</span>}
+				</h3>
+				<p class="meta">
+					{projet.data.date.getUTCFullYear()}
+					{projet.data.tags.length > 0 && <> · {projet.data.tags.join(', ')}</>}
+				</p>
+				<p>{projet.data.description}</p>
+				<Content />
+				{(projet.data.lien || projet.data.code) && (
+					<p class="liens">
+						{projet.data.lien && <a href={projet.data.lien}>{ui.viewProject}</a>}
+						{projet.data.code && <a href={projet.data.code}>{ui.sourceCode}</a>}
+					</p>
+				)}
+			</section>
+		))
+	}
+</BaseLayout>
+
+<style>
+	.competences {
+		margin-bottom: 2.5rem;
+	}
+	.competences :global(ul) {
+		padding-left: 1.25rem;
+	}
+	.competences :global(li) {
+		margin-bottom: 0.3rem;
+	}
+	.projet {
+		padding-bottom: 1.5rem;
+		margin-bottom: 2rem;
+		border-bottom: 1px solid var(--border);
+	}
+	.projet:last-child {
+		border-bottom: none;
+	}
+	.projet h3 {
+		font-size: 1.4rem;
+		margin-bottom: 0.25rem;
+	}
+	.meta {
+		font-family: var(--mono);
+		margin-top: 0;
+		color: var(--muted);
+		font-size: 0.95rem;
+	}
+	.liens {
+		display: flex;
+		gap: 1.25rem;
+	}
+	.draft {
+		color: var(--muted);
+		font-style: italic;
+		font-size: 0.9rem;
+		font-weight: normal;
+		margin-left: 0.4rem;
+	}
+</style>

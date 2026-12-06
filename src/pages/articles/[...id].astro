@@ -1,10 +1,10 @@
 ---
-// Génère une page par article : src/content/articles/mon-article.md → /articles/mon-article/
+// Une page par texte en français : src/content/articles/mon-texte.md → /articles/mon-texte/
 import Post from '../../components/Post.astro';
 import { getPosts } from '../../utils/posts';
 
 export async function getStaticPaths() {
-	const posts = await getPosts('articles');
+	const posts = await getPosts('articles', 'fr');
 	return posts.map((post) => ({ params: { id: post.id }, props: { post } }));
 }
 

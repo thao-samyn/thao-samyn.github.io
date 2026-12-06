@@ -1,0 +1,5 @@
+- **Detection**: EDR, anomaly detection, LID-DS
+- **Kernel**: eBPF, kprobes, tracepoints
+- **Machine learning**: SSM, time series, ONNX Runtime, [PyTorch]
+- **Infrastructure**: Kafka, [Docker]
+- **Languages**: [Python, Rust, C…]
