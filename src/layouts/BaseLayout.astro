@@ -1,0 +1,383 @@
+---
+// Mise en page commune à toutes les pages : style minimaliste, Geist (texte) + Geist Mono (détails), colonne étroite.
+import '@fontsource-variable/geist';
+import '@fontsource-variable/geist-mono';
+import 'katex/dist/katex.min.css';
+import Background from '../components/Background.astro';
+import { SITE } from '../site';
+
+interface Props {
+	title: string;
+	description?: string;
+	// wide : page plus large sur grand écran (accueil avec colonne latérale).
+	wide?: boolean;
+}
+
+const siteName = SITE.name;
+const { title, description = `Le site de ${siteName}`, wide = false } = Astro.props;
+const fullTitle = title === siteName ? title : `${title} — ${siteName}`;
+---
+
+<html lang="fr">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<meta name="description" content={description} />
+		<meta name="generator" content={Astro.generator} />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="icon" href="/favicon.ico" />
+		<link rel="sitemap" href="/sitemap-index.xml" />
+		<title>{fullTitle}</title>
+		<!-- Applique le thème choisi avant l'affichage, pour éviter un flash blanc. -->
+		<script is:inline>
+			const theme = localStorage.getItem('theme');
+			if (theme) document.documentElement.dataset.theme = theme;
+			// Marque que JS tourne : le contenu n'est caché (en attendant son animation)
+			// que dans ce cas, pour qu'il reste visible si JS est désactivé.
+			document.documentElement.classList.add('js');
+		</script>
+	</head>
+	<body class:list={[{ wide }]}>
+		<Background />
+		<header>
+			<a class="site-name" href="/">{siteName}</a>
+			<nav>
+				<a href="/articles/">Articles</a>
+				<a href="/blog/">Blog</a>
+				<a href="/portfolio/">Portfolio</a>
+				<button id="theme-toggle" type="button">Mode sombre</button>
+			</nav>
+		</header>
+
+		<main>
+			<slot />
+		</main>
+
+		<footer>
+			<span>© {new Date().getFullYear()} {siteName}</span>
+			<nav aria-label="Mes profils">
+				{
+					SITE.liens.map((lien) => (
+						<a href={lien.href} rel="me noopener">
+							{lien.label}
+						</a>
+					))
+				}
+			</nav>
+		</footer>
+
+		<script is:inline>
+			const button = document.getElementById('theme-toggle');
+			const root = document.documentElement;
+			const isDark = () =>
+				root.dataset.theme
+					? root.dataset.theme === 'dark'
+					: matchMedia('(prefers-color-scheme: dark)').matches;
+			const label = () => (button.textContent = isDark() ? 'Mode clair' : 'Mode sombre');
+			label();
+			button.addEventListener('click', () => {
+				root.dataset.theme = isDark() ? 'light' : 'dark';
+				localStorage.setItem('theme', root.dataset.theme);
+				label();
+			});
+		</script>
+
+		<!-- Apparition des blocs : au chargement pour ceux déjà à l'écran, puis au fil du scroll. -->
+		<script is:inline>
+			{
+				// Blocs animés : enfants de <main>, ou des colonnes de l'accueil (.home), et chaque
+				// ligne des listes d'articles.
+				const blocks = document.querySelectorAll(
+					'main > :not(.posts, .home), .home > * > :not(.posts), .posts > li',
+				);
+				const observer = new IntersectionObserver(
+					(entries) => {
+						// Les blocs qui apparaissent ensemble arrivent l'un après l'autre (cascade).
+						let order = 0;
+						for (const entry of entries) {
+							if (!entry.isIntersecting) continue;
+							entry.target.style.setProperty('--delay', `${0.15 + order++ * 0.08}s`);
+							entry.target.classList.add('is-visible');
+							observer.unobserve(entry.target);
+						}
+					},
+					{ rootMargin: '0px 0px -8% 0px' },
+				);
+				for (const block of blocks) {
+					block.classList.add('reveal');
+					observer.observe(block);
+				}
+			}
+		</script>
+	</body>
+</html>
+
+<style is:global>
+	/* Polices : Geist pour le texte, Geist Mono pour les détails (dates, tags, code). */
+	:root {
+		--sans: 'Geist Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+		--mono: 'Geist Mono Variable', ui-monospace, monospace;
+	}
+
+	/* Palette monochrome : noir, blanc cassé et gris froids, sans couleur d'accent. */
+	:root {
+		--bg: #f7f6f4;
+		--fg: #111111;
+		--muted: #6b6b70;
+		--link: #111111;
+		--petal: #a3a3a8; /* pétales du fond */
+		--border: #e0dfdc;
+		--code-bg: #eeedea;
+		--grain: 0.05;
+		color-scheme: light;
+	}
+	/* Nuit : noir profond, gris désaturés. */
+	:root[data-theme='dark'] {
+		--bg: #0a0a0b;
+		--fg: #e4e2df;
+		--muted: #85858c;
+		--link: #e4e2df;
+		--petal: #d8d6d2;
+		--border: #26262a;
+		--code-bg: #161618;
+		--grain: 0.08;
+		color-scheme: dark;
+	}
+	@media (prefers-color-scheme: dark) {
+		:root:not([data-theme='light']) {
+			--bg: #0a0a0b;
+			--fg: #e4e2df;
+			--muted: #85858c;
+			--link: #e4e2df;
+			--petal: #d8d6d2;
+			--border: #26262a;
+			--code-bg: #161618;
+			--grain: 0.08;
+			color-scheme: dark;
+		}
+	}
+
+	/* --- Animations d'apparition --------------------------------------------- */
+	/* En-tête : descend légèrement au chargement. */
+	.js header {
+		animation: header-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+	}
+	@keyframes header-in {
+		from {
+			opacity: 0;
+			transform: translateY(-10px);
+		}
+	}
+	/* Blocs du contenu : montent en sortant d'un léger flou, comme une mise au point. */
+	.js .reveal {
+		opacity: 0;
+		transform: translateY(18px);
+		filter: blur(6px);
+		transition:
+			opacity 0.8s ease,
+			transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1),
+			filter 0.8s ease;
+		transition-delay: var(--delay, 0s);
+	}
+	.js .reveal.is-visible {
+		opacity: 1;
+		transform: none;
+		filter: none;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.js header {
+			animation: none;
+		}
+		.js .reveal {
+			opacity: 1;
+			transform: none;
+			filter: none;
+			transition: none;
+		}
+	}
+
+	::selection {
+		background: var(--link);
+		color: var(--bg);
+	}
+
+	/* Grain argentique : un bruit SVG fixe par-dessus la page, qui frémit par saccades. */
+	body::after {
+		content: '';
+		position: fixed;
+		inset: -50%;
+		z-index: 100;
+		pointer-events: none;
+		opacity: var(--grain);
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+		animation: grain 0.8s steps(6) infinite;
+	}
+	@keyframes grain {
+		0% { transform: translate(0, 0); }
+		20% { transform: translate(-3%, 2%); }
+		40% { transform: translate(2%, -4%); }
+		60% { transform: translate(-4%, -1%); }
+		80% { transform: translate(3%, 3%); }
+		100% { transform: translate(-1%, 4%); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		body::after {
+			animation: none;
+		}
+	}
+
+	body {
+		margin: 0 auto;
+		max-width: 40rem;
+		padding: 0 1.25rem 4rem;
+		/* Geist, intégrée au site : identique sur tous les appareils. */
+		font-family: var(--sans);
+		font-size: 1.05rem;
+		line-height: 1.65;
+		background: var(--bg);
+		color: var(--fg);
+	}
+	/* Grands écrans : colonne plus large (au-delà, les lignes deviennent pénibles à lire). */
+	@media (min-width: 75rem) {
+		body {
+			max-width: 48rem;
+		}
+	}
+	/* Pages larges (accueil) : place pour le texte + la colonne latérale. */
+	@media (min-width: 70rem) {
+		body.wide {
+			max-width: 70rem;
+		}
+	}
+	header {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		padding: 2rem 0 1rem;
+		margin-bottom: 2rem;
+		border-bottom: 1px solid var(--border);
+	}
+	.site-name {
+		font-size: 1.5rem;
+		font-weight: 600;
+		color: var(--fg);
+	}
+	.site-name:hover {
+		text-decoration: none;
+	}
+	header nav {
+		display: flex;
+		gap: 1.25rem;
+		align-items: baseline;
+		font-size: 0.9rem;
+	}
+	footer {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0.5rem 1.25rem;
+		margin-top: 4rem;
+		padding-top: 1rem;
+		border-top: 1px solid var(--border);
+		color: var(--muted);
+		font-family: var(--mono);
+		font-size: 0.8rem;
+	}
+	footer nav {
+		display: flex;
+		gap: 1.25rem;
+	}
+	#theme-toggle {
+		font: inherit;
+		font-size: 0.9rem;
+		color: var(--muted);
+		background: none;
+		border: none;
+		padding: 0;
+		cursor: pointer;
+	}
+	#theme-toggle:hover {
+		color: var(--fg);
+	}
+
+	/* Liens : même couleur que le texte, repérés par un soulignement fin et discret
+	   qui se renforce au survol. */
+	a {
+		color: var(--link);
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.2em;
+		text-decoration-color: var(--muted);
+		transition: text-decoration-color 0.2s;
+	}
+	a:hover {
+		text-decoration-color: currentColor;
+	}
+	/* Navigation : pas de soulignement, gris qui s'éclaire au survol. */
+	header a,
+	footer a {
+		text-decoration: none;
+	}
+	header nav a,
+	footer a {
+		color: var(--muted);
+	}
+	header nav a:hover,
+	footer a:hover {
+		color: var(--fg);
+	}
+	h1,
+	h2,
+	h3 {
+		line-height: 1.2;
+		font-weight: 700;
+		letter-spacing: -0.02em; /* titres : approche légèrement resserrée */
+	}
+	h1 {
+		font-size: 2rem;
+	}
+	blockquote {
+		margin: 1.5rem 0;
+		padding-left: 1rem;
+		border-left: 3px solid var(--border);
+		color: var(--muted);
+	}
+	pre,
+	code {
+		font-family: var(--mono);
+		font-size: 0.85em;
+	}
+	:not(pre) > code {
+		background: var(--code-bg);
+		padding: 0.1em 0.3em;
+		border-radius: 3px;
+	}
+	pre {
+		padding: 1rem;
+		border-radius: 4px;
+		overflow-x: auto;
+	}
+	img {
+		max-width: 100%;
+	}
+	hr {
+		border: none;
+		border-top: 1px solid var(--border);
+		margin: 2rem 0;
+	}
+	table {
+		border-collapse: collapse;
+	}
+	th,
+	td {
+		border: 1px solid var(--border);
+		padding: 0.3rem 0.6rem;
+	}
+	.katex {
+		font-size: 1.05em;
+	}
+	.katex-display {
+		overflow-x: auto;
+		overflow-y: hidden;
+	}
+</style>

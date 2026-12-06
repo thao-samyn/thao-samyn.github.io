@@ -1,0 +1,261 @@
+---
+// Fond animé : une nuit de points gris qui ondule, traversée par des pétales de cerisier
+// qui tombent en tournoyant, poussés par un léger vent.
+// Couleurs prises sur les variables CSS --muted (nappe) et --petal (pétales) : suit le thème.
+// Immobile si le visiteur a demandé moins d'animations (prefers-reduced-motion).
+---
+
+<canvas id="background" aria-hidden="true"></canvas>
+
+<style>
+	#background {
+		position: fixed;
+		inset: 0;
+		width: 100vw;
+		height: 100vh;
+		z-index: -1;
+		pointer-events: none;
+		/* Apparition en fondu une fois la première image dessinée. */
+		opacity: 0;
+		transition: opacity 2s ease;
+	}
+	#background.ready {
+		opacity: 1;
+	}
+</style>
+
+<script>
+	import {
+		BufferAttribute,
+		BufferGeometry,
+		CanvasTexture,
+		Color,
+		DoubleSide,
+		InstancedMesh,
+		MeshBasicMaterial,
+		Object3D,
+		PerspectiveCamera,
+		PlaneGeometry,
+		Points,
+		PointsMaterial,
+		Scene,
+		SRGBColorSpace,
+		Vector3,
+		WebGLRenderer,
+	} from 'three';
+
+	const canvas = document.getElementById('background') as HTMLCanvasElement;
+	const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+	const rand = (min: number, max: number) => min + Math.random() * (max - min);
+
+	// --- Scène -----------------------------------------------------------------
+	const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
+	renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+	const scene = new Scene();
+	const camera = new PerspectiveCamera(55, 1, 0.1, 100);
+	camera.position.set(0, 4, 12);
+	camera.lookAt(0, 0, 0);
+
+	// --- 1. Nappe de points gris qui ondule ------------------------------------------
+	const COLS = 90;
+	const ROWS = 50;
+	const SPACING = 0.4;
+	const wavePositions = new Float32Array(COLS * ROWS * 3);
+	for (let i = 0; i < COLS; i++) {
+		for (let j = 0; j < ROWS; j++) {
+			const k = (i * ROWS + j) * 3;
+			wavePositions[k] = (i - COLS / 2) * SPACING;
+			wavePositions[k + 2] = (j - ROWS / 2) * SPACING;
+		}
+	}
+	const waveGeometry = new BufferGeometry();
+	waveGeometry.setAttribute('position', new BufferAttribute(wavePositions, 3));
+	const waveMaterial = new PointsMaterial({ size: 0.05, transparent: true, opacity: 0.45 });
+	scene.add(new Points(waveGeometry, waveMaterial));
+
+	// --- 2. Pétales de cerisier -----------------------------------------------------
+	// Forme dessinée à la main : un ovale avec l'encoche caractéristique au bout.
+	// En blanc, légèrement plus sombre vers la base : la couleur vient de chaque pétale.
+	const petalCanvas = document.createElement('canvas');
+	petalCanvas.width = petalCanvas.height = 128;
+	const ctx = petalCanvas.getContext('2d')!;
+	const shade = ctx.createLinearGradient(0, 10, 0, 118);
+	shade.addColorStop(0, '#ffffff');
+	shade.addColorStop(1, '#c8c8c8');
+	ctx.fillStyle = shade;
+	ctx.beginPath();
+	ctx.moveTo(64, 118);
+	ctx.bezierCurveTo(18, 95, 14, 34, 50, 12);
+	ctx.lineTo(64, 28); // encoche
+	ctx.lineTo(78, 12);
+	ctx.bezierCurveTo(114, 34, 110, 95, 64, 118);
+	ctx.fill();
+	const petalTexture = new CanvasTexture(petalCanvas);
+	petalTexture.colorSpace = SRGBColorSpace;
+
+	const PETALS = 100;
+	const TOP = 9; // hauteur d'où partent les pétales
+	const FALL = 12; // distance parcourue avant de repartir d'en haut
+	const petals = new InstancedMesh(
+		new PlaneGeometry(0.22, 0.22),
+		new MeshBasicMaterial({
+			map: petalTexture,
+			transparent: true,
+			opacity: 0.6,
+			side: DoubleSide,
+			depthWrite: false,
+		}),
+		PETALS,
+	);
+	petals.frustumCulled = false; // les pétales bougent : ne pas les masquer par erreur
+	scene.add(petals);
+
+	// Chaque pétale a sa trajectoire : point de départ, vitesse, vent, rotation, taille.
+	const petal = Array.from({ length: PETALS }, () => ({
+		x: rand(-15, 9), // part plutôt à gauche : le vent le pousse vers la droite
+		z: rand(-6, 8),
+		speed: rand(0.4, 0.8),
+		wind: rand(0.4, 0.8),
+		offset: rand(0, FALL),
+		phase: rand(0, Math.PI * 2),
+		spinX: rand(0.5, 1.5),
+		spinY: rand(0.3, 1.2),
+		scale: rand(0.7, 1.3),
+		whiten: Math.random(), // nuance : plus ou moins pâle
+	}));
+	const dummy = new Object3D();
+
+	// Derrière le contenu de la page (<main>, colonne latérale comprise), les pétales se
+	// fondent dans la couleur du fond (ils gardent 15 % de leur couleur) : le texte reste
+	// lisible, la nappe reste visible.
+	const MARGIN_REM = 1.5; // marge protégée autour du contenu
+	const FADE_REM = 10; // distance sur laquelle le pétale réapparaît
+	let contentLeft = 0;
+	let contentRight = 0;
+	const measureContent = () => {
+		const box = document.querySelector('main')?.getBoundingClientRect();
+		contentLeft = box ? box.left - MARGIN_REM * rem : innerWidth / 2;
+		contentRight = box ? box.right + MARGIN_REM * rem : innerWidth / 2;
+	};
+	const KEEP = 0.15;
+	const petalColors = petal.map(() => new Color());
+	const bgColor = new Color();
+	const projected = new Vector3();
+	const mixed = new Color();
+	let rem = 16;
+
+	// --- Couleurs du thème -------------------------------------------------------
+	const cssColor = (name: string, fallback: string) =>
+		new Color(getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback);
+
+	function applyThemeColors() {
+		waveMaterial.color = cssColor('--muted', '#888888');
+		const petalBase = cssColor('--petal', '#d8d6d2');
+		const white = new Color('#ffffff');
+		// Nuances : chaque pétale est plus ou moins pâle. Sur fond clair, on pâlit peu pour rester visible.
+		bgColor.copy(cssColor('--bg', '#000000'));
+		const darkTheme = bgColor.getHSL({ h: 0, s: 0, l: 0 }).l < 0.5;
+		const [minWhite, maxWhite] = darkTheme ? [0, 0.5] : [0, 0.2];
+		petal.forEach((p, i) => {
+			petalColors[i].copy(petalBase).lerp(white, minWhite + p.whiten * (maxWhite - minWhite));
+		});
+		render(lastTime);
+	}
+	// Bouton « Mode sombre » (attribut data-theme) et changement de thème du système.
+	new MutationObserver(applyThemeColors).observe(document.documentElement, {
+		attributes: true,
+		attributeFilter: ['data-theme'],
+	});
+	matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyThemeColors);
+
+	// --- Taille -----------------------------------------------------------------
+	const resize = () => {
+		renderer.setSize(innerWidth, innerHeight, false);
+		rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+		measureContent();
+		camera.aspect = innerWidth / innerHeight;
+		camera.updateProjectionMatrix();
+		render(lastTime);
+	};
+	addEventListener('resize', resize);
+
+	// --- Souris : léger effet de parallaxe ------------------------------------------
+	let mouseX = 0;
+	let mouseY = 0;
+	addEventListener('pointermove', (e) => {
+		mouseX = e.clientX / innerWidth - 0.5;
+		mouseY = e.clientY / innerHeight - 0.5;
+	});
+
+	// --- Scroll : la caméra plonge doucement vers la nappe en descendant la page --------
+	let scroll = 0; // 0 en haut de la page, 1 tout en bas
+	const onScroll = () => {
+		const max = document.documentElement.scrollHeight - innerHeight;
+		scroll = max > 0 ? Math.min(scrollY / max, 1) : 0;
+		if (reduceMotion.matches) render(lastTime);
+	};
+	addEventListener('scroll', onScroll, { passive: true });
+
+	// --- Animation --------------------------------------------------------------
+	let lastTime = 0;
+	function render(time: number) {
+		const t = time * 0.001;
+
+		// Nappe grise
+		const wave = waveGeometry.attributes.position as BufferAttribute;
+		for (let i = 0; i < wave.count; i++) {
+			const x = wave.getX(i);
+			const z = wave.getZ(i);
+			wave.setY(i, Math.sin(x * 0.35 + t * 0.4) * 0.5 + Math.cos(z * 0.5 + t * 0.32) * 0.4);
+		}
+		wave.needsUpdate = true;
+
+		// Pétales : tombent, dérivent avec le vent, se balancent et tournoient.
+		petal.forEach((p, i) => {
+			const fall = (t * p.speed + p.offset) % FALL;
+			dummy.position.set(
+				p.x + fall * p.wind + Math.sin(t * 0.7 + p.phase) * 0.5,
+				TOP - fall,
+				p.z + Math.cos(t * 0.5 + p.phase) * 0.3,
+			);
+			dummy.rotation.set(t * p.spinX + p.phase, t * p.spinY, Math.sin(t + p.phase) * 0.8);
+			dummy.scale.setScalar(p.scale);
+			dummy.updateMatrix();
+			petals.setMatrixAt(i, dummy.matrix);
+
+			// Position du pétale à l'écran → plus il est près du contenu, plus il se fond.
+			projected.copy(dummy.position).project(camera);
+			const px = ((projected.x + 1) / 2) * innerWidth;
+			const distance = Math.max(contentLeft - px, px - contentRight, 0);
+			const k = Math.min(distance / (FADE_REM * rem), 1);
+			petals.setColorAt(i, mixed.copy(bgColor).lerp(petalColors[i], KEEP + (1 - KEEP) * k));
+		});
+		petals.instanceMatrix.needsUpdate = true;
+		petals.instanceColor!.needsUpdate = true;
+
+		camera.position.x += (mouseX * 2 - camera.position.x) * 0.03;
+		camera.position.y += (4 - mouseY * 1.5 - scroll * 2 - camera.position.y) * 0.03;
+		camera.position.z += (12 - scroll * 3 - camera.position.z) * 0.03;
+		camera.lookAt(0, 0, 0);
+		camera.updateMatrixWorld();
+
+		renderer.render(scene, camera);
+	}
+
+	function loop(time: number) {
+		lastTime = time;
+		render(time);
+		if (!reduceMotion.matches) requestAnimationFrame(loop);
+	}
+
+	resize();
+	onScroll();
+	applyThemeColors();
+	requestAnimationFrame(loop);
+	requestAnimationFrame(() => canvas.classList.add('ready'));
+	// Si le réglage « moins d'animations » est désactivé en cours de visite, on relance.
+	reduceMotion.addEventListener('change', () => {
+		if (!reduceMotion.matches) requestAnimationFrame(loop);
+	});
+</script>
