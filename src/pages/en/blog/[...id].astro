@@ -1,0 +1,17 @@
+---
+// Une page par texte traduit : src/content/blog/en/my-text.md → /en/blog/my-text/
+import Post from '../../../components/Post.astro';
+import { entryLang, entrySlug } from '../../../i18n';
+import { getPosts } from '../../../utils/posts';
+
+export async function getStaticPaths() {
+	// La liste anglaise contient aussi les textes seulement en français : on ne garde que
+	// les vrais textes anglais (les autres ont déjà leur page en français).
+	const posts = (await getPosts('blog', 'en')).filter((post) => entryLang(post.id) === 'en');
+	return posts.map((post) => ({ params: { id: entrySlug(post.id) }, props: { post } }));
+}
+
+const { post } = Astro.props;
+---
+
+<Post post={post} />
